@@ -1,189 +1,419 @@
 # EventPass — Microservicio de Eventos
 
-Microservicio REST desarrollado con **Java 21**, **Spring Boot 4.1.1**, **Spring Data JPA** y **H2** para administrar los eventos de EventPass y su ubicación geográfica mediante regiones y comunas.
+Microservicio REST de **EventPass** encargado de administrar los **eventos**, junto con la información geográfica necesaria para asociarlos a **comunas y regiones**.
 
-Este repositorio forma parte del proyecto académico **EventPass**, desarrollado para la asignatura *Java: Diseño y Construcción de Soluciones Nativas en Nube*.
+El servicio está desarrollado con **Java 21**, **Spring Boot 4.1.1**, **Spring Data JPA**, **Hibernate** y **Jakarta Bean Validation**.
+
+Forma parte del proyecto académico **EventPass**, desarrollado para la asignatura **Java: Diseño y Construcción de Soluciones Nativas en Nube (JVY0101)**.
+
+---
 
 ## 1. Funcionalidades
 
-- Crear, consultar, actualizar y eliminar **regiones**.
-- Crear, consultar, actualizar y eliminar **comunas**, asociadas a una región existente.
-- Crear, consultar, actualizar y eliminar **eventos**, asociados a una comuna existente.
-- Guardar los datos en una base de datos relacional **H2 persistente en archivo**.
-- Validar los valores numéricos de los eventos y comprobar que el aforo disponible no supere el máximo.
-- Responder solicitudes HTTP desde Postman u otro cliente REST.
+El microservicio permite:
 
-## 2. Tecnologías y dependencias
+- Crear, consultar, actualizar y eliminar regiones.
+- Crear, consultar, actualizar y eliminar comunas.
+- Asociar comunas a regiones existentes.
+- Crear, consultar, actualizar y eliminar eventos.
+- Asociar eventos a comunas existentes.
+- Validar los valores numéricos utilizados por los eventos.
+- Validar que el aforo disponible no supere el aforo máximo.
+- Persistir información mediante una base de datos MySQL en el entorno Docker.
+- Exponer endpoints REST para integración con los demás componentes de EventPass.
+- Ejecutarse de manera independiente o como parte del entorno Docker Compose general del proyecto.
+
+---
+
+## 2. Tecnologías utilizadas
 
 | Tecnología | Uso |
 |---|---|
-| Java 21 | Lenguaje de programación |
-| Spring Boot 4.1.1 | Desarrollo y ejecución de la aplicación |
-| Spring Web MVC | Controladores y endpoints REST |
-| Spring Data JPA / Hibernate | Persistencia y mapeo de entidades |
-| H2 Database | Base de datos relacional local |
-| Jakarta Bean Validation | Validaciones de campos |
-| Apache Maven / Maven Wrapper | Compilación, pruebas y empaquetado |
+| Java 21 | Lenguaje principal |
+| Spring Boot 4.1.1 | Framework principal |
+| Spring Web MVC | Implementación de endpoints REST |
+| Spring Data JPA | Acceso a datos |
+| Hibernate | ORM y persistencia |
+| Jakarta Bean Validation | Validación de datos |
+| MySQL | Base de datos del entorno Docker |
+| Maven / Maven Wrapper | Compilación, pruebas y empaquetado |
+| Docker | Contenerización del microservicio |
+| Docker Compose | Ejecución del sistema distribuido local |
+| JUnit / Spring Boot Test | Pruebas automatizadas |
 
-Las versiones y dependencias corresponden al `pom.xml` incluido en el proyecto.
+---
 
 ## 3. Arquitectura
 
-El proyecto está organizado en capas:
+El proyecto utiliza una arquitectura organizada por capas.
 
 ```text
 src/
 ├── main/
-│   ├── java/com/alonsoravanalrubenvelazquez/ep_ms_java_eventos/
-│   │   ├── controllers/    # Entrada HTTP y respuestas REST
-│   │   ├── services/       # Interfaces y lógica de negocio
-│   │   ├── repositories/   # Acceso a datos mediante Spring Data JPA
-│   │   ├── models/         # Entidades JPA: Region, Comuna y Evento
-│   │   └── EpMsJavaEventosApplication.java
+│   ├── java/
+│   │   └── com/alonsoravanalrubenvelazquez/
+│   │       └── ep_ms_java_eventos/
+│   │
+│   │           ├── controllers/
+│   │           │   ├── RegionRestController.java
+│   │           │   ├── ComunaRestController.java
+│   │           │   └── EventoRestController.java
+│   │           │
+│   │           ├── services/
+│   │           │   ├── RegionService.java
+│   │           │   ├── RegionServiceImpl.java
+│   │           │   ├── ComunaService.java
+│   │           │   ├── ComunaServiceImpl.java
+│   │           │   ├── EventoService.java
+│   │           │   └── EventoServiceImpl.java
+│   │           │
+│   │           ├── repositories/
+│   │           │   ├── RegionRepository.java
+│   │           │   ├── ComunaRepository.java
+│   │           │   └── EventoRepository.java
+│   │           │
+│   │           ├── models/
+│   │           │   ├── Region.java
+│   │           │   ├── Comuna.java
+│   │           │   └── Evento.java
+│   │           │
+│   │           └── EpMsJavaEventosApplication.java
+│   │
 │   └── resources/
 │       └── application.properties
+│
 └── test/
-    └── java/              # Pruebas del proyecto
 ```
 
-Las relaciones JPA implementadas son:
+### Responsabilidad de las capas
 
-- Una **región** puede tener varias **comunas** (`@OneToMany` / `@ManyToOne`).
-- Una **comuna** puede tener varios **eventos** (`@OneToMany` / `@ManyToOne`).
-- Cada **evento** pertenece a una comuna y cada comuna pertenece a una región.
+- **Controller:** recibe solicitudes HTTP y devuelve respuestas REST.
+- **Service:** implementa reglas de negocio y validaciones.
+- **Repository:** proporciona acceso a la base de datos mediante Spring Data JPA.
+- **Model:** representa las entidades persistidas mediante JPA.
 
-## 4. Requisitos previos
+---
 
-- **JDK 21** instalado y configurado en `JAVA_HOME`.
-- **Git** para clonar el repositorio.
-- Conexión a Internet para descargar dependencias Maven durante la primera ejecución.
-- **Postman** o una herramienta equivalente para probar los endpoints.
+## 4. Modelo de datos
 
-El proyecto incluye **Maven Wrapper** (`mvnw` y `mvnw.cmd`), por lo que no es obligatorio instalar Maven globalmente.
+El microservicio utiliza tres entidades principales:
 
-Comprueba la versión de Java:
+```text
+Region
+  |
+  | 1:N
+  v
+Comuna
+  |
+  | 1:N
+  v
+Evento
+```
 
-```cmd
+### Región
+
+Una región puede contener múltiples comunas.
+
+Campos principales:
+
+```text
+id
+nombre
+```
+
+---
+
+### Comuna
+
+Cada comuna pertenece a una región.
+
+Campos principales:
+
+```text
+id
+nombre
+region
+```
+
+Relación:
+
+```text
+Region 1 ───── N Comuna
+```
+
+---
+
+### Evento
+
+Cada evento pertenece a una comuna.
+
+Campos principales:
+
+```text
+id
+nombre
+descripcion
+fecha
+recinto
+precio
+aforoMaximo
+aforoDisponible
+comuna
+```
+
+Relación:
+
+```text
+Comuna 1 ───── N Evento
+```
+
+---
+
+## 5. Reglas de negocio de Evento
+
+El microservicio aplica validaciones sobre los datos de los eventos.
+
+| Campo | Regla |
+|---|---|
+| `precio` | Obligatorio y mayor o igual a `0` |
+| `aforoMaximo` | Obligatorio y mayor que `0` |
+| `aforoDisponible` | Obligatorio y mayor o igual a `0` |
+| `aforoDisponible` | No puede superar `aforoMaximo` |
+| `comuna.id` | Debe corresponder a una comuna existente |
+
+Estas validaciones permiten evitar eventos con datos inconsistentes.
+
+---
+
+## 6. Requisitos
+
+Para trabajar con el proyecto se recomienda disponer de:
+
+- JDK 21.
+- Git.
+- Docker Desktop.
+- Docker Compose.
+- Maven o Maven Wrapper.
+- Postman u otro cliente REST.
+
+Comprobar Java:
+
+```bash
 java -version
 ```
 
-## 5. Clonar y ejecutar localmente
+Comprobar Docker:
 
-### 5.1. Clonar el repositorio
+```bash
+docker version
+```
 
-Abre una terminal y ejecuta:
+---
 
-```cmd
+## 7. Clonar el repositorio
+
+```bash
 git clone https://github.com/AlonsoRavanal/ep-ms-java-eventos.git
+```
+
+Ingresar al proyecto:
+
+```bash
 cd ep-ms-java-eventos
 ```
 
-### 5.2. Preparar la carpeta de datos
+---
 
-En **Windows (CMD)**, desde la raíz del proyecto:
+## 8. Compilación
+
+En Windows:
 
 ```cmd
-if not exist data mkdir data
+mvnw.cmd clean package
 ```
 
-La carpeta `data/` almacenará el archivo de base de datos H2 local. No se necesita instalar un servidor de base de datos externo.
+En Linux o macOS:
 
-### 5.3. Ejecutar la aplicación
+```bash
+./mvnw clean package
+```
 
-En **Windows (CMD)**:
+Si la operación finaliza correctamente, Maven generará el archivo JAR en:
+
+```text
+target/
+```
+
+---
+
+## 9. Ejecución local
+
+El microservicio utiliza el puerto:
+
+```text
+8082
+```
+
+La URL base es:
+
+```text
+http://localhost:8082
+```
+
+En Windows:
 
 ```cmd
 mvnw.cmd spring-boot:run
 ```
 
-En **Linux/macOS**:
+En Linux/macOS:
 
 ```bash
-mkdir -p data
 ./mvnw spring-boot:run
 ```
 
-Cuando Spring Boot haya iniciado correctamente, la API estará disponible en:
+La configuración de base de datos utilizada al ejecutar directamente el proyecto depende de las propiedades vigentes en `application.properties` y de las variables de entorno configuradas.
 
-**`http://localhost:8082`**
+---
 
-Para detenerla, presiona `Ctrl + C` en la terminal.
+## 10. Ejecución mediante Docker Compose
 
-## 6. Configuración y persistencia de datos
+EventPass dispone de un archivo `docker-compose.yml` general para ejecutar los distintos microservicios y sus bases de datos.
 
-La configuración se encuentra en `src/main/resources/application.properties`:
+Los componentes asociados a este repositorio son:
 
-```properties
-spring.application.name=ep-ms-java-eventos
-server.port=8082
-
-spring.datasource.url=jdbc:h2:file:./data/bdeventos
-spring.datasource.driver-class-name=org.h2.Driver
-spring.datasource.username=sa
-spring.datasource.password=
-
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-
-spring.h2.console.enabled=true
-spring.h2.console.path=/h2-console
+```text
+eventos
+mysql-eventos
 ```
 
-- **Puerto de la API:** `8082`.
-- **Motor de base de datos:** H2 en modo archivo.
-- **URL JDBC:** `jdbc:h2:file:./data/bdeventos`.
-- **Persistencia:** los datos se almacenan en `data/bdeventos.mv.db` y pueden conservarse entre reinicios.
-- **JPA/Hibernate:** la opción `ddl-auto=update` actualiza el esquema según las entidades.
+El microservicio expone:
 
-### Consola H2
+```text
+8082:8082
+```
 
-Con la aplicación ejecutándose, abre:
+La base de datos MySQL se ejecuta en un contenedor separado.
 
-`http://localhost:8082/h2-console`
+Desde el repositorio de infraestructura:
 
-Utiliza:
+```bash
+docker compose up -d
+```
 
-| Campo | Valor |
-|---|---|
-| JDBC URL | `jdbc:h2:file:./data/bdeventos` |
-| User Name | `sa` |
-| Password | *(vacía)* |
+Comprobar el estado:
 
-La URL utiliza una ruta relativa: ejecuta la aplicación desde la raíz del proyecto para que la base de datos se cree y se encuentre en el lugar esperado. La consola H2 está destinada al entorno de desarrollo local.
+```bash
+docker compose ps
+```
 
-## 7. Endpoints disponibles
+Una ejecución correcta debe mostrar ambos componentes activos:
 
-**URL base:** `http://localhost:8082`
+```text
+eventpass-eventos-1          Up
+eventpass-mysql-eventos-1    Up (healthy)
+```
 
-| Recurso | Método | Endpoint | Operación |
-|---|---|---|---|
-| Regiones | GET | `/api/regiones` | Listar regiones |
-| Regiones | GET | `/api/regiones/{id}` | Consultar región por ID |
-| Regiones | POST | `/api/regiones` | Crear región |
-| Regiones | PUT | `/api/regiones/{id}` | Actualizar región |
-| Regiones | DELETE | `/api/regiones/{id}` | Eliminar región |
-| Comunas | GET | `/api/comunas` | Listar comunas |
-| Comunas | GET | `/api/comunas/{id}` | Consultar comuna por ID |
-| Comunas | POST | `/api/comunas` | Crear comuna |
-| Comunas | PUT | `/api/comunas/{id}` | Actualizar comuna |
-| Comunas | DELETE | `/api/comunas/{id}` | Eliminar comuna |
-| Eventos | GET | `/api/eventos` | Listar eventos |
-| Eventos | GET | `/api/eventos/{id}` | Consultar evento por ID |
-| Eventos | POST | `/api/eventos` | Crear evento |
-| Eventos | PUT | `/api/eventos/{id}` | Actualizar evento |
-| Eventos | DELETE | `/api/eventos/{id}` | Eliminar evento |
+Para detener el entorno:
 
-Las operaciones de creación responden con **201 Created** cuando son correctas; las consultas y actualizaciones correctas responden con **200 OK**; las eliminaciones correctas responden con **204 No Content**. Las búsquedas de IDs inexistentes están programadas para responder con **404 Not Found**. Las validaciones de eventos pueden responder con **400 Bad Request**.
+```bash
+docker compose down
+```
 
-## 8. Pruebas con Postman: flujo completo
+---
 
-En Postman, selecciona **Body → raw → JSON** para las solicitudes `POST` y `PUT`, y establece `Content-Type: application/json`.
+## 11. Persistencia con MySQL
 
-Las entidades se crean en este orden: **región → comuna → evento**, porque las comunas necesitan una región existente y los eventos una comuna existente.
+En el entorno Docker, el microservicio de Eventos utiliza una instancia MySQL independiente:
 
-### Paso 1. Crear una región
+```text
+mysql-eventos
+```
 
-**POST** `http://localhost:8082/api/regiones`
+Esta separación permite que cada microservicio disponga de su propia persistencia.
+
+La arquitectura local utiliza bases separadas para:
+
+```text
+Usuarios → mysql-usuarios
+Eventos  → mysql-eventos
+Órdenes  → mysql-ordenes
+Tickets  → mysql-tickets
+```
+
+Los parámetros de conexión son proporcionados al microservicio mediante la configuración del entorno Docker.
+
+Las contraseñas y credenciales reales no deben almacenarse directamente en el repositorio.
+
+---
+
+## 12. Endpoints REST
+
+URL base:
+
+```text
+http://localhost:8082
+```
+
+### Regiones
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `GET` | `/api/regiones` | Listar regiones |
+| `GET` | `/api/regiones/{id}` | Consultar una región |
+| `POST` | `/api/regiones` | Crear una región |
+| `PUT` | `/api/regiones/{id}` | Actualizar una región |
+| `DELETE` | `/api/regiones/{id}` | Eliminar una región |
+
+---
+
+### Comunas
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `GET` | `/api/comunas` | Listar comunas |
+| `GET` | `/api/comunas/{id}` | Consultar una comuna |
+| `POST` | `/api/comunas` | Crear una comuna |
+| `PUT` | `/api/comunas/{id}` | Actualizar una comuna |
+| `DELETE` | `/api/comunas/{id}` | Eliminar una comuna |
+
+---
+
+### Eventos
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `GET` | `/api/eventos` | Listar eventos |
+| `GET` | `/api/eventos/{id}` | Consultar un evento |
+| `POST` | `/api/eventos` | Crear un evento |
+| `PUT` | `/api/eventos/{id}` | Actualizar un evento |
+| `DELETE` | `/api/eventos/{id}` | Eliminar un evento |
+
+---
+
+## 13. Flujo de creación de datos
+
+Debido a las relaciones existentes entre las entidades, se recomienda crear los registros en este orden:
+
+```text
+Región
+  ↓
+Comuna
+  ↓
+Evento
+```
+
+La comuna necesita una región existente y el evento necesita una comuna existente.
+
+---
+
+## 14. Crear una región
+
+```http
+POST http://localhost:8082/api/regiones
+```
+
+Body:
 
 ```json
 {
@@ -191,11 +421,23 @@ Las entidades se crean en este orden: **región → comuna → evento**, porque 
 }
 ```
 
-**Resultado esperado:** `201 Created`. Anota el `id` devuelto por el servidor.
+Resultado esperado:
 
-### Paso 2. Crear una comuna
+```text
+201 Created
+```
 
-**POST** `http://localhost:8082/api/comunas`
+La respuesta entrega el ID generado para la región.
+
+---
+
+## 15. Crear una comuna
+
+```http
+POST http://localhost:8082/api/comunas
+```
+
+Body:
 
 ```json
 {
@@ -206,13 +448,23 @@ Las entidades se crean en este orden: **región → comuna → evento**, porque 
 }
 ```
 
-Sustituye `1` por el ID real de la región creada en el paso anterior.
+El valor de `region.id` debe corresponder a una región existente.
 
-**Resultado esperado:** `201 Created`. Anota el ID real de la comuna.
+Resultado esperado:
 
-### Paso 3. Crear un evento
+```text
+201 Created
+```
 
-**POST** `http://localhost:8082/api/eventos`
+---
+
+## 16. Crear un evento
+
+```http
+POST http://localhost:8082/api/eventos
+```
+
+Body:
 
 ```json
 {
@@ -229,30 +481,69 @@ Sustituye `1` por el ID real de la región creada en el paso anterior.
 }
 ```
 
-Sustituye `comuna.id` por el ID que realmente devolvió la API en el paso 2. La fecha utiliza el formato `AAAA-MM-DDTHH:mm:ss`.
+El valor de `comuna.id` debe corresponder a una comuna existente.
 
-**Resultado esperado:** `201 Created`, con los datos del evento y su ID.
-
-### Paso 4. Consultar los registros
-
-Realiza estas peticiones:
+La fecha utiliza el formato:
 
 ```text
+AAAA-MM-DDTHH:mm:ss
+```
+
+Resultado esperado:
+
+```text
+201 Created
+```
+
+---
+
+## 17. Consultas de prueba
+
+### Regiones
+
+```http
 GET http://localhost:8082/api/regiones
+```
+
+### Comunas
+
+```http
 GET http://localhost:8082/api/comunas
+```
+
+### Eventos
+
+```http
 GET http://localhost:8082/api/eventos
+```
+
+### Evento por ID
+
+```http
 GET http://localhost:8082/api/eventos/1
 ```
 
-Reemplaza `1` en la última solicitud por el ID real del evento.
+Para recursos existentes, las consultas devuelven normalmente:
 
-**Resultado esperado:** `200 OK`, con los datos solicitados.
+```text
+200 OK
+```
 
-### Paso 5. Actualizar un evento
+Un ID inexistente devuelve:
 
-**PUT** `http://localhost:8082/api/eventos/1`
+```text
+404 Not Found
+```
 
-Reemplaza `1` en la URL y en `comuna.id` por los IDs correspondientes. El controlador recibe un evento completo, por lo que envía todos los campos necesarios:
+---
+
+## 18. Actualizar un evento
+
+```http
+PUT http://localhost:8082/api/eventos/1
+```
+
+Body de ejemplo:
 
 ```json
 {
@@ -269,86 +560,248 @@ Reemplaza `1` en la URL y en `comuna.id` por los IDs correspondientes. El contro
 }
 ```
 
-**Resultado esperado:** `200 OK`. Ejecuta después un `GET /api/eventos/{id}` para comprobar que el cambio quedó almacenado.
+Resultado esperado:
 
-### Paso 6. Eliminar un evento
-
-**DELETE** `http://localhost:8082/api/eventos/1`
-
-Reemplaza `1` por el ID real.
-
-**Resultado esperado:** `204 No Content`. Comprueba después con `GET /api/eventos/{id}` que el recurso ya no existe (`404 Not Found`).
-
-> Si necesitas eliminar una comuna o región que tenga registros asociados, primero elimina los registros dependientes para respetar las restricciones de integridad referencial.
-
-## 9. Reglas de validación y pruebas de errores
-
-El código de `Evento` y `EventoServiceImpl` incorpora las siguientes reglas:
-
-| Campo | Regla |
-|---|---|
-| `precio` | Obligatorio y mayor o igual a `0` |
-| `aforoMaximo` | Obligatorio y mayor que `0` |
-| `aforoDisponible` | Obligatorio y mayor o igual a `0` |
-| `aforoDisponible` frente a `aforoMaximo` | El aforo disponible no puede superar el máximo |
-| `comuna.id` | Debe referirse a una comuna existente |
-
-Para demostrar el manejo de errores, utiliza el JSON válido del paso 3 y cambia **un campo por vez**:
-
-| Prueba | Cambio | Respuesta esperada |
-|---|---|---|
-| Precio negativo | `"precio": -10000` | `400 Bad Request` |
-| Precio nulo | `"precio": null` | `400 Bad Request` |
-| Aforo máximo inválido | `"aforoMaximo": 0` | `400 Bad Request` |
-| Aforo disponible negativo | `"aforoDisponible": -1` | `400 Bad Request` |
-| Aforo superior al máximo | `"aforoMaximo": 500`, `"aforoDisponible": 700` | `400 Bad Request` |
-| Comuna inexistente | `"comuna": {"id": 999999}` | `404 Not Found` si no existe esa comuna |
-| Evento inexistente | `GET /api/eventos/999999` | `404 Not Found` si no existe ese evento |
-
-Los ejemplos de respuesta son resultados **esperados por el código**; deben verificarse efectivamente en Postman durante la demostración. Para las pruebas con ID `999999`, comprueba que no exista un recurso con ese ID.
-
-## 10. Compilación, pruebas y empaquetado con Maven
-
-Desde la carpeta raíz del proyecto, en **Windows (CMD)**:
-
-```cmd
-mvnw.cmd clean
-mvnw.cmd test
-mvnw.cmd package
+```text
+200 OK
 ```
 
-O en un solo paso:
+Después se puede comprobar el cambio mediante:
+
+```http
+GET http://localhost:8082/api/eventos/1
+```
+
+---
+
+## 19. Eliminar un evento
+
+```http
+DELETE http://localhost:8082/api/eventos/1
+```
+
+Resultado esperado:
+
+```text
+204 No Content
+```
+
+Después de eliminarlo, una consulta al mismo ID debería devolver:
+
+```text
+404 Not Found
+```
+
+Si una comuna o región tiene recursos asociados, deben considerarse las restricciones de integridad referencial antes de eliminarla.
+
+---
+
+## 20. Pruebas de validación
+
+Para comprobar las reglas de negocio se pueden modificar individualmente los campos de un evento válido.
+
+### Precio negativo
+
+```json
+{
+  "precio": -10000
+}
+```
+
+Resultado esperado:
+
+```text
+400 Bad Request
+```
+
+### Aforo máximo inválido
+
+```json
+{
+  "aforoMaximo": 0
+}
+```
+
+Resultado esperado:
+
+```text
+400 Bad Request
+```
+
+### Aforo disponible negativo
+
+```json
+{
+  "aforoDisponible": -1
+}
+```
+
+Resultado esperado:
+
+```text
+400 Bad Request
+```
+
+### Aforo disponible superior al máximo
+
+Por ejemplo:
+
+```json
+{
+  "aforoMaximo": 500,
+  "aforoDisponible": 700
+}
+```
+
+Resultado esperado:
+
+```text
+400 Bad Request
+```
+
+### Comuna inexistente
+
+```json
+{
+  "comuna": {
+    "id": 999999
+  }
+}
+```
+
+Si esa comuna no existe:
+
+```text
+404 Not Found
+```
+
+---
+
+## 21. Respuestas HTTP principales
+
+| Código | Significado |
+|---|---|
+| `200 OK` | Consulta o actualización correcta |
+| `201 Created` | Creación correcta |
+| `204 No Content` | Eliminación correcta |
+| `400 Bad Request` | Datos inválidos |
+| `404 Not Found` | Recurso o relación inexistente |
+
+---
+
+## 22. Docker
+
+El repositorio incluye un `Dockerfile` que permite generar la imagen del microservicio.
+
+Construcción:
+
+```bash
+docker build -t eventpass-eventos:1.0 .
+```
+
+El servicio puede utilizarse posteriormente desde el archivo `docker-compose.yml` general de EventPass.
+
+Comprobar los contenedores:
+
+```bash
+docker ps
+```
+
+El servicio debería aparecer exponiendo:
+
+```text
+0.0.0.0:8082->8082/tcp
+```
+
+---
+
+## 23. Compilación y pruebas
+
+Ejecutar pruebas:
+
+```cmd
+mvnw.cmd test
+```
+
+Compilar:
 
 ```cmd
 mvnw.cmd clean package
 ```
 
-Si la compilación y las pruebas terminan correctamente, Maven mostrará `BUILD SUCCESS` y generará un archivo JAR en `target/`, con un nombre basado en el `artifactId` y la versión del proyecto, por ejemplo:
-
-```text
-target/ep-ms-java-eventos-0.0.1-SNAPSHOT.jar
-```
-
-Para ejecutar el JAR después de compilar:
+También se puede realizar todo mediante:
 
 ```cmd
-java -jar target\ep-ms-java-eventos-0.0.1-SNAPSHOT.jar
+mvnw.cmd clean verify
 ```
 
-El proyecto incluye una prueba de arranque de contexto Spring Boot. La cobertura de pruebas automatizadas puede ampliarse; las pruebas REST descritas antes se ejecutan manualmente en Postman.
+Un resultado correcto debe finalizar con:
 
-## 11. Control de versiones
+```text
+BUILD SUCCESS
+```
 
-Se utiliza Git con las ramas:
+El JAR generado se almacena en:
 
-- `main`: versión estable del proyecto.
-- `develop`: integración de cambios.
-- `feature/`: implementación de funcionalidades específicas.
-
-Los cambios de las ramas de funcionalidad pueden integrarse mediante **Pull Requests** hacia `develop`; posteriormente, una versión comprobada puede integrarse a `main`.
-
-Repositorio: [AlonsoRavanal/ep-ms-java-eventos](https://github.com/AlonsoRavanal/ep-ms-java-eventos)
+```text
+target/
+```
 
 ---
 
-**Proyecto:** EventPass · **Microservicio:** Usuarios · **Asignatura:** Java: Diseño y Construcción de Soluciones Nativas en Nube (JVY0101).
+## 24. Control de versiones
+
+El proyecto utiliza un flujo basado en ramas Git.
+
+```text
+main
+└── develop
+    └── feature/*
+```
+
+### Ramas
+
+- `main`: versión estable.
+- `develop`: integración de funcionalidades.
+- `feature/*`: desarrollo de cambios específicos.
+
+Las nuevas funcionalidades pueden desarrollarse en una rama `feature`, integrarse mediante Pull Request a `develop` y posteriormente fusionarse a `main` después de su validación.
+
+---
+
+## 25. Integración con EventPass
+
+El microservicio forma parte del conjunto de servicios de EventPass:
+
+```text
+EventPass
+│
+├── Autenticación y Usuarios :8081
+├── Eventos                  :8082
+├── Órdenes                  :8083
+└── Tickets                  :8084
+```
+
+En el entorno local, Docker Compose permite iniciar conjuntamente los cuatro microservicios y sus respectivas bases de datos.
+
+El repositorio de infraestructura contiene la configuración común necesaria para levantar este entorno.
+
+---
+
+## 26. Repositorios relacionados
+
+La solución está distribuida en distintos repositorios:
+
+- Microservicio de Autenticación y Usuarios.
+- Microservicio de Eventos.
+- Microservicio de Órdenes.
+- Microservicio de Tickets.
+- Repositorio de infraestructura, Docker Compose y función serverless.
+
+---
+
+## Proyecto académico
+
+**Proyecto:** EventPass  
+**Microservicio:** Eventos  
+**Asignatura:** Java: Diseño y Construcción de Soluciones Nativas en Nube — JVY0101
